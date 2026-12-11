@@ -47,6 +47,7 @@ import com.example.monthlyexpense.ui.menu.FeatureMenuItem
 import com.example.monthlyexpense.ui.menu.FeatureMenuPanel
 import com.example.monthlyexpense.ocrtest.debugOcrMenuItem
 import com.example.monthlyexpense.screenshot.screenshotMenuItem
+import com.example.monthlyexpense.analysis.analysisMenuItem
 
 private val PageColor = Color(0xFFFFF9F2)
 private val AccentColor = Color(0xFFDE6845)
@@ -221,7 +222,7 @@ internal fun ExpenseAppScreen(
                             callbacks.onDismissOverlay()
                             callbacks.onExportCsv()
                         }
-                    ) + screenshotMenuItem(!restoring) + listOfNotNull(debugOcrMenuItem()),
+                    ) + screenshotMenuItem(!restoring) + analysisMenuItem(!restoring) + listOfNotNull(debugOcrMenuItem()),
                     onClose = callbacks.onDismissOverlay
                 )
             }

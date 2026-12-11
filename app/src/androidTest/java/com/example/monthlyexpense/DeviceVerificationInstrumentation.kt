@@ -22,12 +22,51 @@ import java.time.ZoneId
 /** Opt-in device verification. All SQLite mutations use a uniquely named disposable database. */
 class DeviceVerificationInstrumentation : Instrumentation() {
     private var searchBenchmarkOnly = false
+    private var analysisKeystoreOnly = false
+    private var analysisOcrNetworkPolicyOnly = false
+    private var analysisLifecycleOnly = false
     override fun onCreate(arguments: Bundle?) {
         searchBenchmarkOnly = arguments?.getString("searchBenchmark") == "true"
+        analysisKeystoreOnly = arguments?.getString("analysisKeystore") == "true"
+        analysisOcrNetworkPolicyOnly = arguments?.getString("analysisOcrNetworkPolicy") == "true"
+        analysisLifecycleOnly = arguments?.getString("analysisLifecycle") == "true"
         super.onCreate(arguments); start()
     }
 
     override fun onStart() {
+        if (analysisLifecycleOnly) {
+            val result=Bundle()
+            try {
+                result.putString("analysisLifecycle",com.example.monthlyexpense.analysis.AnalysisLifecycleDeviceTest.verify(this).toString())
+                finish(Activity.RESULT_OK,result)
+            } catch (_:Exception) {
+                result.putString("analysisLifecycle","FAILED")
+                finish(Activity.RESULT_CANCELED,result)
+            }
+            return
+        }
+        if (analysisOcrNetworkPolicyOnly) {
+            val result = Bundle()
+            try {
+                result.putString("analysisOcrNetworkPolicy", com.example.monthlyexpense.analysis.CloudPermissionOcrDeviceTest.verify(targetContext).toString())
+                finish(Activity.RESULT_OK, result)
+            } catch (_: Exception) {
+                result.putString("analysisOcrNetworkPolicy", "FAILED")
+                finish(Activity.RESULT_CANCELED, result)
+            }
+            return
+        }
+        if (analysisKeystoreOnly) {
+            val result = Bundle()
+            try {
+                result.putString("analysisKeystore", com.example.monthlyexpense.analysis.ApiKeyVaultDeviceTest.verify(targetContext).toString())
+                finish(Activity.RESULT_OK, result)
+            } catch (_: Exception) {
+                result.putString("analysisKeystore", "FAILED")
+                finish(Activity.RESULT_CANCELED, result)
+            }
+            return
+        }
         val prefix = "device-verification-${System.nanoTime()}-"
         val isolated = object : ContextWrapper(targetContext) {
             override fun getDatabasePath(name: String): File = baseContext.getDatabasePath(prefix + name)

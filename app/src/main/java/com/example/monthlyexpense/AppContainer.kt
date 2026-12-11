@@ -24,6 +24,10 @@ class AppContainer(
         dataChanges.publishHandledByHome(com.example.monthlyexpense.data.DataDomain.entries.toSet())
     }
     val budgetSettings = BudgetSettings(appContext)
+    internal val analysis by lazy {
+        com.example.monthlyexpense.analysis.assembly.AnalysisComponent(
+            appContext, database, persistenceCoordinator, budgetSettings, dataChanges, ioDispatcher)
+    }
     val categoryRuleRepository = com.example.monthlyexpense.classification.CategoryRuleRepository(database.categoryRuleDao, persistenceCoordinator, dataChanges, ioDispatcher)
     val autoSettings = AutoBookkeepingSettings(appContext)
     val appNotifications by lazy { com.example.monthlyexpense.alerts.AppNotifications(appContext) }

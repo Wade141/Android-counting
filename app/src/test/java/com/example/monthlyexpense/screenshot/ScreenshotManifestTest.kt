@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ScreenshotManifestTest {
-    @Test fun imageShareResolvesToProductionEntryWithoutNetworkOrGalleryPermission() {
+    @Test fun imageShareResolvesWithoutGalleryPermission_andCloudPermissionDoesNotEnableOcrTelemetry() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val matches = context.packageManager.queryIntentActivities(
             Intent(Intent.ACTION_SEND).setType("image/png").setPackage(context.packageName),
@@ -23,7 +23,11 @@ class ScreenshotManifestTest {
         assertTrue(matches.single().activityInfo.exported)
         val permissions = context.packageManager.getPackageInfo(context.packageName,
             PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
-        assertFalse(permissions.contains("android.permission.INTERNET"))
+        assertTrue(permissions.contains("android.permission.INTERNET"))
+        val app = context.packageManager.getApplicationInfo(context.packageName, 0)
+        assertEquals(0, app.flags and android.content.pm.ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC)
+        val services = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES).services.orEmpty()
+        assertFalse(services.any { it.name == "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" })
         assertFalse(permissions.contains("android.permission.READ_MEDIA_IMAGES"))
         assertFalse(permissions.contains("android.permission.READ_EXTERNAL_STORAGE"))
     }

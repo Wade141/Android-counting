@@ -1,6 +1,8 @@
 package com.example.monthlyexpense.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -9,6 +11,8 @@ data class ForegroundSettingsBaseline(
     val weChatEnabled: Boolean,
     val alipayEnabled: Boolean
 )
+
+data class ForegroundReadState(val epoch: Long, val restoring: Boolean, val durableRestorePending: Boolean)
 
 @JvmInline
 value class ForegroundMutationTicket internal constructor(internal val epoch: Long)
@@ -46,6 +50,13 @@ class ForegroundPersistenceCoordinator(initialSettings: ForegroundSettingsBaseli
     private var restoring = false
     private var durableRestorePending = false
     private var settingsBaseline = initialSettings
+    private val mutableReadState = MutableStateFlow(ForegroundReadState(0L, false, false))
+    val readState = mutableReadState.asStateFlow()
+
+    /** Called only while holding stateLock; existing admission and lock ordering stay unchanged. */
+    private fun publishReadState() {
+        mutableReadState.value = ForegroundReadState(epoch, restoring, durableRestorePending)
+    }
 
     val isRestoring: Boolean
         get() = synchronized(stateLock) { restoring }
@@ -72,7 +83,7 @@ class ForegroundPersistenceCoordinator(initialSettings: ForegroundSettingsBaseli
             null
         } else {
             restoring = true
-            ForegroundRestoreTicket(++epoch)
+            ForegroundRestoreTicket(++epoch).also { publishReadState() }
         }
     }
 
@@ -114,6 +125,7 @@ class ForegroundPersistenceCoordinator(initialSettings: ForegroundSettingsBaseli
         if (durableRestorePending != pending) {
             durableRestorePending = pending
             if (!restoring) epoch++
+            publishReadState()
         }
     }
 
@@ -164,7 +176,10 @@ class ForegroundPersistenceCoordinator(initialSettings: ForegroundSettingsBaseli
         try {
             when (val commit = restore()) {
                 RestoreCommit.SettingsPending -> {
-                    synchronized(stateLock) { durableRestorePending = true }
+                    synchronized(stateLock) {
+                        durableRestorePending = true
+                        publishReadState()
+                    }
                     try { refreshAfterRestore() } catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { /* The committed restore remains pending. */ }
                     RestoreOutcome.SETTINGS_PENDING
@@ -192,6 +207,7 @@ class ForegroundPersistenceCoordinator(initialSettings: ForegroundSettingsBaseli
         } finally {
             synchronized(stateLock) {
                 if (ticket.epoch == epoch) restoring = false
+                publishReadState()
             }
             onRestoreFinished()
         }

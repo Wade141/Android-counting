@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Keep bundled OCR offline: remove INTERNET contributed by SDK dependencies. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Explicit foreground analysis calls; OCR continues to use the bundled offline model. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:name=".MonthlyExpenseApplication"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="月度记账"
         android:supportsRtl="true"
         android:theme="@style/Theme.MonthlyExpense">
+        <!-- INTERNET is for explicit cloud analysis. Bundled OCR remains local: remove the
+             SDK transport backend registry so ML Kit telemetry cannot schedule/upload events.
+             Keep ML Kit initialization and bundled recognition components intact. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -30,6 +37,9 @@
         <activity android:name=".alerts.RecordedExpenseActivity"
             android:exported="false" android:launchMode="singleTop"
             android:parentActivityName=".MainActivity" android:label="编辑记录" />
+
+        <activity android:name=".analysis.AnalysisActivity"
+            android:exported="false" android:label="只读账本分析" />
 
         <activity
             android:name=".screenshot.ScreenshotEntryActivity"

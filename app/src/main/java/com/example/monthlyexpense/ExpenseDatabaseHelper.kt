@@ -16,6 +16,7 @@ import com.example.monthlyexpense.notification.PipelineMetric
  */
 class ExpenseDatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, DatabaseSchema.NAME, null, DatabaseSchema.VERSION) {
+    private val analysisDatabasePath = context.applicationContext.getDatabasePath(DatabaseSchema.NAME).path
     val categoryDao = CategoryDao(this)
     val categoryRuleDao = com.example.monthlyexpense.classification.CategoryRuleDao(this)
     val expenseDao = ExpenseDao(this, categoryDao)
@@ -26,6 +27,16 @@ class ExpenseDatabaseHelper(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
         DatabaseMigrations.upgrade(db, oldVersion)
+
+    /** Separate read-only handle: never creates/migrates the ledger or closes the shared helper. */
+    internal fun <T> withAnalysisReadOnlyDatabase(block: (SQLiteDatabase) -> T): T =
+        SQLiteDatabase.openDatabase(analysisDatabasePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            check(db.version == DatabaseSchema.VERSION) { "Ledger must be initialized by the host" }
+            db.beginTransactionNonExclusive()
+            try {
+                block(db).also { db.setTransactionSuccessful() }
+            } finally { db.endTransaction() }
+        }
 
     internal fun loadLedgerData(now: LocalDate, zoneId: ZoneId): Pair<List<ExpenseRecord>, Long> {
         val db = writableDatabase
